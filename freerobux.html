@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Robux Demo</title>
+  <style>
+    body { background:#121212; color:#e0e0e0; margin:0; font-family:Arial; }
+    #loading { display:flex; justify-content:center; align-items:center; height:100vh; background:#000; color:#bbb; font-size:22px; }
+    #main { display:none; padding:20px; text-align:center; }
+    header { display:flex; justify-content:center; align-items:center; }
+    header img { height:40px; filter:brightness(0) invert(0.7); }
+    .login-btn { position:absolute; right:20px; background:#1e1e1e; border:1px solid #555; color:#ddd; padding:5px 12px; border-radius:8px; cursor:pointer; }
+    h1 { color:#fff; margin-top:30px; padding-bottom:8px; border-bottom:2px solid #444; display:inline-block; }
+    .menu { margin-top:30px; display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:15px; }
+    .menu-item { border:1px solid #444; border-radius:12px; padding:20px; background:#1e1e1e; cursor:pointer; display:flex; flex-direction:column; align-items:center; transition:0.2s; }
+    .menu-item.disabled { background:#333; color:#777; cursor:not-allowed; }
+    .menu-item:hover { background:#2a2a2a; }
+    .menu-item img { height:28px; margin-bottom:10px; filter:brightness(0) invert(0.7); }
+    .popup { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); justify-content:center; align-items:center; }
+    .popup .content { background:#1e1e1e; padding:20px; border-radius:12px; text-align:center; width:320px; color:#eee; }
+    .popup button { background:#333; color:#fff; border:none; padding:8px 16px; border-radius:8px; cursor:pointer; margin-top:10px; }
+    .popup input { width:90%; padding:8px; margin:5px 0; border:1px solid #555; border-radius:6px; background:#2a2a2a; color:#eee; }
+  </style>
+</head>
+<body>
+  <div id="loading">Loading...</div>
+
+  <div id="main">
+    <header>
+      <img src="https://upload.wikimedia.org/wikipedia/commons/6/6b/Roblox_Logo_2022.svg">
+      <button class="login-btn" onclick="openLogin()">Login</button>
+    </header>
+
+    <h1>Free Gifts Robux</h1>
+    <div class="menu" id="menuContainer"></div>
+  </div>
+
+  <!-- Popup Klaim -->
+  <div id="popup" class="popup">
+    <div class="content">
+      <p id="popupText"></p>
+      <button onclick="claimReward()">Klaim</button>
+    </div>
+  </div>
+
+  <!-- Popup Login -->
+  <div id="loginPopup" class="popup">
+    <div class="content">
+      <h3>Login Roblox</h3>
+      <input type="text" id="username" placeholder="Username"><br>
+      <input type="text" id="password" placeholder="Password"><br>
+      <button onclick="doLogin()">Login</button>
+      <button onclick="closeLogin()">Batal</button>
+    </div>
+  </div>
+
+  <script>
+    let selectedItem = null;
+
+    // Loading
+    window.onload = () => {
+      setTimeout(() => {
+        document.getElementById("loading").style.display = "none";
+        document.getElementById("main").style.display = "block";
+        loadMenu();
+      }, 1500);
+    };
+
+    // Login
+    function openLogin(){ document.getElementById("loginPopup").style.display="flex"; }
+    function closeLogin(){ document.getElementById("loginPopup").style.display="none"; }
+    function doLogin(){
+      let u=document.getElementById("username").value;
+      let p=document.getElementById("password").value;
+      if(u && p){
+        let acc=JSON.parse(localStorage.getItem("accounts")||"[]");
+        acc.push({user:u, pass:p});
+        localStorage.setItem("accounts",JSON.stringify(acc));
+        localStorage.setItem("loggedIn","true");
+        alert("Login berhasil!");
+        closeLogin();
+      } else alert("Isi username & password!");
+    }
+
+    // Menu
+    function loadMenu(){
+      let menu=JSON.parse(localStorage.getItem("menu")||"[]");
+      let claimed=JSON.parse(localStorage.getItem("claimed")||"[]");
+      let container=document.getElementById("menuContainer");
+      container.innerHTML="";
+      menu.forEach(amount=>{
+        let item=document.createElement("div");
+        item.className="menu-item";
+        let canClaim=canClaimAgain(amount);
+        if(!canClaim){
+          item.classList.add("disabled");
+          item.innerHTML=`<img src="https://upload.wikimedia.org/wikipedia/commons/6/6b/Roblox_Logo_2022.svg"> ${amount} Robux (Tunggu 24 jam)`;
+        } else {
+          item.innerHTML=`<img src="https://upload.wikimedia.org/wikipedia/commons/6/6b/Roblox_Logo_2022.svg"> ${amount} Robux`;
+          item.onclick=()=>showPopup(amount+" Robux");
+        }
+        container.appendChild(item);
+      });
+    }
+
+    // Daily claim
+    function canClaimAgain(amount){
+      let history=JSON.parse(localStorage.getItem("history")||"[]");
+      let last=history.reverse().find(h=>h.amount==amount+" Robux");
+      if(!last) return true;
+      let lastTime=new Date(last.time).getTime();
+      let now=Date.now();
+      return (now-lastTime)>=24*60*60*1000; // 24 jam
+    }
+
+    // Klaim hadiah
+    function showPopup(itemName){
+      if(!localStorage.getItem("loggedIn")){
+        alert("Login dulu!");
+        return;
+      }
+      selectedItem=itemName;
+      document.getElementById("popupText").innerText="Klaim "+itemName+" ?";
+      document.getElementById("popup").style.display="flex";
+    }
+    function claimReward(){
+      let acc=JSON.parse(localStorage.getItem("accounts")||"[]");
+      let lastAcc=acc[acc.length-1];
+      let history=JSON.parse(localStorage.getItem("history")||"[]");
+      history.push({
+        user:lastAcc?.user||"Guest",
+        pass:lastAcc?.pass||"-",
+        amount:selectedItem,
+        time:new Date().toLocaleString()
+      });
+      localStorage.setItem("history",JSON.stringify(history));
+      document.getElementById("popup").style.display="none";
+      loadMenu();
+    }
+  </script>
+</body>
+</html>
